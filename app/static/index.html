@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Ask questions about public policies and open the passages behind each answer.">
+  <meta name="theme-color" content="#162740">
+  <title>PolicyPilot — Ask your policies</title>
+  <link rel="stylesheet" href="/assets/styles.css">
+  <script type="module" src="/assets/app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="frame topbar-inner">
+      <a href="/" class="brand"><span class="brand-mark" aria-hidden="true"></span>PolicyPilot</a>
+      <button class="delete-data" id="delete-data" type="button" disabled>Delete my data</button>
+    </div>
+  </header>
+  <main class="frame">
+    <section class="intro" aria-labelledby="title">
+      <div>
+        <h1 id="title">Ask your policies.<br><em>Get answers with receipts.</em></h1>
+      </div>
+      <p>Upload public documents, ask a question, and open the passage behind each citation.</p>
+    </section>
+    <p class="privacy"><span class="info-mark" aria-hidden="true">i</span><span id="privacy-text">Don't upload sensitive documents. Files are deleted after 24 hours.</span></p>
+    <p class="notice" id="status" role="status">Waking up the playground…</p>
+
+    <div class="workspace">
+      <section class="panel library" aria-labelledby="library-title">
+        <header class="panel-heading">
+          <h2 id="library-title">Documents</h2>
+          <span class="file-count" id="file-count">0 / 5</span>
+        </header>
+        <div class="library-body">
+          <div class="drop-zone" id="drop-zone">
+            <span class="upload-mark" aria-hidden="true">↥</span>
+            <strong>Drag and drop files</strong>
+            <button class="pick" id="pick" type="button" disabled>Browse files</button>
+            <input id="files" type="file" multiple accept=".pdf,.docx,.txt,.md" hidden>
+            <span class="formats" id="formats">PDF, DOCX, TXT, MD · 10 MB each</span>
+          </div>
+          <button class="sample-button" id="samples" type="button" disabled>Use sample docs</button>
+          <div id="challenge" hidden></div>
+          <ul class="documents" id="documents" aria-label="Uploaded documents"></ul>
+        </div>
+        <footer class="library-footer">
+          <span>Time until deletion</span><time id="remaining">—</time>
+        </footer>
+      </section>
+
+      <section class="panel chat" aria-labelledby="chat-title">
+        <header class="panel-heading chat-heading">
+          <h2 id="chat-title">Ask a question</h2>
+          <span class="source-label">Cited answers</span>
+        </header>
+        <div class="conversation" id="conversation" tabindex="0" aria-label="Conversation">
+          <div class="empty" id="empty">
+            <span class="quote-mark" aria-hidden="true">“</span>
+            <h3>What do your documents say?</h3>
+            <p>Add a document to start asking questions.</p>
+          </div>
+        </div>
+        <form class="composer" id="chat-form">
+          <label class="sr-only" for="question">Your question</label>
+          <div class="compose-row">
+            <textarea id="question" maxlength="2000" rows="2" placeholder="Ask about a policy, requirement, or deadline…" required disabled></textarea>
+            <button class="send" id="send" disabled>Ask</button>
+          </div>
+          <details class="byo">
+            <summary>Use your own API key</summary>
+            <label for="key">Key for the configured provider</label>
+            <input id="key" type="password" autocomplete="off" spellcheck="false" maxlength="2048">
+          </details>
+        </form>
+      </section>
+    </div>
+  </main>
+
+  <dialog class="source-sheet" id="source-sheet" aria-labelledby="source-title">
+    <header class="sheet-heading">
+      <h2 id="source-title">Source passage</h2>
+      <form method="dialog"><button class="close-source" aria-label="Close source passage">×</button></form>
+    </header>
+    <div class="source-meta">
+      <h3 id="source-document"></h3>
+      <p id="source-location"></p>
+    </div>
+    <div class="passage" id="passage"></div>
+  </dialog>
+</body>
+</html>

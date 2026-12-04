@@ -13,3 +13,4 @@
 - Claim checking asks for verbatim unsupported sentences and keeps only returned strings that appear in the answer. Follow-up rewriting falls back to the original question on provider failure.
 - The shared budget resets at midnight UTC. API IP and session rates use rolling windows, with the IP supplied by ASGI after any trusted proxy handling. The upload envelope includes multipart overhead, so files totaling exactly the envelope limit need separate requests.
 - Turnstile covers file and sample uploads. The browser uses the public site key while the server verifies each token using the secret. Removing a document clears stored conversation context and traces, which can contain facts from that document.
+- The frontend renders common Markdown and citation chips with DOM text nodes. No document or model text is interpreted as HTML. Its key field is kept only in page memory and cleared with the session. Polling runs only while there are pending ingestion jobs.
