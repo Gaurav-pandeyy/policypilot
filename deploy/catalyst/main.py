@@ -136,7 +136,7 @@ def build_api():
 
     api = create_app(
         Settings(data_dir=DATA, _env_file=None),
-        embedder=FastEmbedder(model_path=runtime / "model"),
+        embedder=FastEmbedder(model_path=runtime / "model", low_memory=True),
     )
     api.state.conversations = LocalConversations(api.state.sessions)
     return api, ASGIMiddleware(api)

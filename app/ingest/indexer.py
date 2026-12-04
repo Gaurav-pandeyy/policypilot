@@ -32,10 +32,11 @@ class Embedder(Protocol):
 class FastEmbedder:
     """Lazily load the CPU encoder and encode passages in batches."""
 
-    def __init__(self, model_path: Path | None = None) -> None:
+    def __init__(self, model_path: Path | None = None, *, low_memory: bool = False) -> None:
         self._model = None
         self._lock = Lock()
         self._model_path = model_path
+        self._low_memory = low_memory
 
     @property
     def model(self):
@@ -45,7 +46,8 @@ class FastEmbedder:
         with self._lock:
             if self._model is None:
                 self._model = TextEmbedding(
-                    model_name=EMBEDDING_MODEL, threads=2,
+                    model_name=EMBEDDING_MODEL, threads=1 if self._low_memory else 2,
+                    enable_cpu_mem_arena=not self._low_memory,
                     local_files_only=os.getenv("FASTEMBED_LOCAL_FILES_ONLY", "").lower() == "true",
                     specific_model_path=self._model_path,
                 )
@@ -53,7 +55,8 @@ class FastEmbedder:
 
     def passages(self, texts: list[str]) -> Matrix:
         """Embed passage batches on CPU."""
-        return np.asarray(list(self.model.passage_embed(texts, batch_size=16)), dtype=np.float32)
+        batch_size = 2 if self._low_memory else 16
+        return np.asarray(list(self.model.passage_embed(texts, batch_size=batch_size)), dtype=np.float32)
 
     def query(self, text: str) -> Matrix:
         """Embed a search query."""
