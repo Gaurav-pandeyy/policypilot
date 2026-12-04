@@ -7,3 +7,5 @@
 - OCR is triggered for pages with fewer than 12 alphanumeric characters. DOCX containers are checked for format, encryption, and bounded expansion before parsing.
 - Upload batches reserve slots together. Failed files still occupy slots until removed. Samples load in filename order up to the available slots. PDF processing is serialized because PyMuPDF does not support concurrent threads.
 - Index and metadata updates use a staged transaction, with startup recovery for partial publication. Pending jobs lost in a process restart are marked failed and can be removed and reuploaded.
+- Keyword search uses BM25+ with exact normalized term matching. The vector stage ignores nonpositive cosine scores, and ranking ties use index order. The optional cross-encoder reranks up to 20 candidates or enough to cover TOP_K, whichever is greater. The refusal threshold uses the best pre-reranking fusion score.
+- The six latest completed exchanges are kept for follow-up rewriting. Traces and chat context are held in process memory, scoped to the session, and cleared on expiry or deletion.
