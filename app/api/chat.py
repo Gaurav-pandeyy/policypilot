@@ -38,11 +38,14 @@ def chat(
     """Stream retrieval-grounded answers for the active session."""
     state = request.app.state
     question_id = uuid4().hex
-    client = state.llm_factory(x_user_llm_key.strip() if x_user_llm_key else None)
+    key = (x_user_llm_key or "").strip() or None
+    with state.sessions.lock:
+        snapshot = state.documents.index(sid)
+        history = state.conversations.history(sid)
+        state.limits.chat(sid, bool(key))
+    client = state.llm_factory(key)
     settings = state.settings
     conversations = state.conversations
-    snapshot = state.documents.index(sid)
-    history = conversations.history(sid)
     rewrite_tokens = 0
 
     def rewrite(question: str, recent: list[tuple[str, str]]) -> str:
@@ -71,14 +74,15 @@ def chat(
                 if name == "done":
                     with state.sessions.lock:
                         current = state.documents.index(sid)
-                        if current is not snapshot:
-                            remaining = {chunk.chunk_id for chunk in current.chunks}
-                            if any(chunk.chunk_id not in remaining for chunk in retrieval.chunks):
-                                yield _sse("error", {"error": {"code": "sources_changed",
-                                           "message": "The sources changed. Ask again."}})
-                                return
-                        conversations.record(sid, question_id, trace,
-                                             (body.question, payload["answer"]))
+                        remaining = {chunk.chunk_id for chunk in current.chunks}
+                        changed = any(chunk.chunk_id not in remaining for chunk in retrieval.chunks)
+                        if not changed:
+                            conversations.record(sid, question_id, trace,
+                                                 (body.question, payload["answer"]))
+                    if changed:
+                        yield _sse("error", {"error": {"code": "sources_changed",
+                                   "message": "The sources changed. Ask again."}})
+                        return
                     payload["question_id"] = question_id
                 yield _sse(name, payload)
         except Exception as exc:

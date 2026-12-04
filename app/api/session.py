@@ -35,6 +35,9 @@ def open_session(request: Request, response: Response) -> dict:
         )
     return {
         "expires_at": store.expires(meta),
+        "turnstile_site_key": (
+            settings.turnstile_site_key if settings.turnstile_secret.get_secret_value() else ""
+        ),
         "limits": {
             "max_files": settings.max_files,
             "max_file_mb": settings.max_file_mb,

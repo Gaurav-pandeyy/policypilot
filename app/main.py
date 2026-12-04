@@ -17,6 +17,7 @@ from app.api.trace import router as trace_router
 from app.config import Settings
 from app.ingest.documents import Documents
 from app.ingest.indexer import Embedder, FastEmbedder
+from app.limits import RateLimits, RequestLimits
 from app.llm.base import LLMClient
 from app.llm.openai_compat import OpenAICompatClient
 from app.retrieval.pipeline import Conversations
@@ -34,6 +35,8 @@ def create_app(
     settings = settings or Settings()
     store = SessionStore(settings)
     documents = Documents(settings, store, embedder or FastEmbedder())
+    limits = RateLimits(settings)
+    store.on_delete.append(limits.clear)
     for name in ("openai", "httpx", "httpcore"):
         logging.getLogger(name).setLevel(logging.CRITICAL)
 
@@ -54,6 +57,9 @@ def create_app(
     app.state.settings = settings
     app.state.sessions = store
     app.state.documents = documents
+    app.state.limits = limits
+    app.add_middleware(RequestLimits, limits=limits,
+                       max_body_bytes=settings.max_files * settings.max_file_bytes)
     app.state.conversations = Conversations(store)
     app.state.reranker = FastReranker() if settings.enable_reranker else None
     app.state.llm_factory = lambda key: llm or OpenAICompatClient(settings, key)

@@ -8,6 +8,7 @@ from starlette.concurrency import run_in_threadpool
 
 from app.api.errors import APIError
 from app.api.session import get_session
+from app.api.turnstile import protect_upload
 from app.ingest.documents import Documents
 from app.ingest.parsers import ALLOWED
 
@@ -24,7 +25,7 @@ def _queue(
     return {"documents": queued}
 
 
-@router.post("/documents", status_code=202)
+@router.post("/documents", status_code=202, dependencies=[Depends(protect_upload)])
 async def upload(
     request: Request, tasks: BackgroundTasks, sid: SessionID,
     files: Annotated[list[UploadFile], File()],
@@ -41,7 +42,7 @@ async def upload(
     return await run_in_threadpool(_queue, service, sid, uploads, tasks)
 
 
-@router.post("/documents/samples", status_code=202)
+@router.post("/documents/samples", status_code=202, dependencies=[Depends(protect_upload)])
 def samples(request: Request, tasks: BackgroundTasks, sid: SessionID) -> dict:
     """Queue local sample documents in filename order."""
     service = request.app.state.documents
@@ -71,7 +72,10 @@ def list_documents(request: Request, sid: SessionID) -> dict:
 @router.delete("/documents/{doc_id}", status_code=204)
 def delete_document(doc_id: str, request: Request, sid: SessionID) -> None:
     """Delete a single document and update the index."""
-    request.app.state.documents.delete(sid, doc_id)
+    state = request.app.state
+    with state.sessions.lock:
+        state.documents.delete(sid, doc_id)
+        state.conversations.clear(sid)
 
 
 @router.get("/chunks/{chunk_id}")
