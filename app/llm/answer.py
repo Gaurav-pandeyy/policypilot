@@ -20,15 +20,17 @@ def count_prompt(messages: list[Message]) -> int:
 
 
 def _verified_parts(
-    fragments: Iterator[str], count: int, cited: dict[int, None]
+    fragments: Iterator[str], count: int, cited: dict[int, None], markers: dict[str, int]
 ) -> Iterator[str]:
     def validate(match: re.Match) -> str:
+        markers["attempted"] += 1
         digits = match[1].lstrip("0")
         if not digits or len(digits) > len(str(count)):
             return ""
         number = int(digits)
         if number > count:
             return ""
+        markers["valid"] += 1
         cited[number] = None
         return f"[{number}]"
 
@@ -59,6 +61,7 @@ def stream_answer(
     trace = retrieval.trace
     chunks = retrieval.chunks
     cited: dict[int, None] = {}
+    markers = trace["citation_markers"] = {"attempted": 0, "valid": 0}
     unsupported = []
     start = perf_counter()
     if not chunks or retrieval.best_score < min_score:
@@ -70,7 +73,7 @@ def stream_answer(
         pieces = []
         fragments = client.chat(messages, stream=True)
         try:
-            for text in _verified_parts(fragments, len(chunks), cited):
+            for text in _verified_parts(fragments, len(chunks), cited, markers):
                 pieces.append(text)
                 yield "token", {"text": text}
         finally:
