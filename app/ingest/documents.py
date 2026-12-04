@@ -139,7 +139,7 @@ class Documents:
                     self.sessions.save(sid, meta)
                 for raw in path.glob("*.*"):
                     if raw not in raw_files and raw.name not in {
-                        "meta.json", "chunks.jsonl", "embeddings.npy"
+                        "meta.json", "chunks.jsonl", "embeddings.npy", "conversation.json"
                     } and raw.is_file():
                         raw.unlink()
 

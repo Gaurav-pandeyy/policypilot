@@ -91,7 +91,7 @@ Each visitor has a UUID cookie and a directory containing uploads, metadata, chu
 | `FASTEMBED_CACHE_PATH` | FastEmbed default locally, `/app/model-cache` in Docker | Embedding and reranker cache location |
 | `FASTEMBED_LOCAL_FILES_ONLY` | false locally, true in Docker | Load the embedding model from the cache only |
 | `PORT` | 7860 in Docker | Container HTTP port |
-| `POLICYPILOT_BACKEND_URL` | unset | HTTPS API origin used by the Vercel staging script |
+| `POLICYPILOT_BACKEND_URL` | unset | HTTPS API base URL used by the Vercel staging script |
 
 Export FastEmbed's cache settings as process environment variables for native runs. When deploying behind a proxy, configure Uvicorn's `FORWARDED_ALLOW_IPS` for the trusted proxy addresses so the IP limiter gets the visitor's address.
 
@@ -139,6 +139,20 @@ Create a Free web service from the repository, select the Docker runtime, and se
 ### Hugging Face Spaces
 
 For an account with Docker Spaces access, use a Docker Space with CPU Basic hardware. The README metadata already selects Docker and port 7860. Configure the provider key as a Space secret and its API base URL and model as variables. Space restarts clear the default ephemeral filesystem. Check current plan eligibility for creating a Docker Space. [Hugging Face Docker Spaces](https://huggingface.co/docs/hub/spaces-sdks-docker).
+
+### Zoho Catalyst Development function
+
+The Python 3.11 Advanced I/O adapter is in `deploy/catalyst/`. It uses the same Linux dependencies and CPU model as Docker. Initialize or link a Catalyst Development project in an ignored staging directory. Configure its `catalyst.json` with functions source `stratus` and target `policypilot_api`. Create a private Stratus Development bucket and a local staging directory at `.data/catalyst/functions/policypilot_api` before running the following from the repository root.
+
+```sh
+docker build -t policypilot:local .
+docker run --rm --user root -v "$PWD:/source:ro" -v "$PWD/.data/catalyst/functions/policypilot_api:/bundle" policypilot:local sh /source/deploy/catalyst/bundle.sh
+python deploy/catalyst/pack.py .data/catalyst/functions/policypilot_api .data/catalyst/stratus/policypilot_api --archive .data/catalyst/runtime.zip --bucket YOUR_PRIVATE_DEV_BUCKET
+```
+
+Upload `.data/catalyst/runtime.zip` to the private bucket, then run `catalyst deploy --only functions` from the linked staging directory. The function verifies the artifact's SHA-256 before extracting it to the worker's temporary disk. Stratus stores only the model and deployment dependencies. Use the HTTPS function URL, including its `/server/policypilot_api/` path, as the Vercel backend base URL. The development settings use OpenRouter's free model router and accept a visitor's OpenRouter key.
+
+Catalyst buffers the response, so the browser receives answers once the function finishes. Upload indexing finishes within the invocation. Sessions and rate counters are stored on the function worker's temporary disk. A worker replacement can end a session early, and expired sessions are cleaned on invocation. The Development function package leaves out the optional OCR dependencies. Catalyst Advanced I/O calls have a 30-second limit. [Catalyst Advanced I/O documentation](https://docs.catalyst.zoho.com/en/serverless/help/functions/advanced-io/).
 
 ### Vercel frontend
 

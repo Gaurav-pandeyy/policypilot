@@ -32,9 +32,10 @@ class Embedder(Protocol):
 class FastEmbedder:
     """Lazily load the CPU encoder and encode passages in batches."""
 
-    def __init__(self) -> None:
+    def __init__(self, model_path: Path | None = None) -> None:
         self._model = None
         self._lock = Lock()
+        self._model_path = model_path
 
     @property
     def model(self):
@@ -46,6 +47,7 @@ class FastEmbedder:
                 self._model = TextEmbedding(
                     model_name=EMBEDDING_MODEL, threads=2,
                     local_files_only=os.getenv("FASTEMBED_LOCAL_FILES_ONLY", "").lower() == "true",
+                    specific_model_path=self._model_path,
                 )
             return self._model
 

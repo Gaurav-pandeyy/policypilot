@@ -3,6 +3,7 @@
 import argparse
 import json
 import os
+import re
 from pathlib import Path
 from shutil import copyfile
 from urllib.parse import urlsplit
@@ -17,8 +18,10 @@ def prepare(output: Path, backend: str | None = None) -> None:
     if backend:
         origin = urlsplit(backend)
         if (origin.scheme != "https" or not origin.hostname or origin.username or origin.password
-                or origin.path not in {"", "/"} or origin.query or origin.fragment):
-            raise ValueError("Use an HTTPS backend origin without credentials, path, or query.")
+                or not re.fullmatch(r"(?:/[a-zA-Z0-9._~-]+)*/?", origin.path)
+                or any(part in {".", ".."} for part in origin.path.split("/"))
+                or origin.query or origin.fragment):
+            raise ValueError("Use an HTTPS backend URL without credentials, a query, or a fragment.")
         config["rewrites"] = [
             {"source": "/api/:path*", "destination": backend.rstrip("/") + "/api/:path*"},
         ]
