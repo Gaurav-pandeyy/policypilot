@@ -22,6 +22,7 @@ class Settings(BaseSettings):
     global_daily_cap: PositiveInt = 500
     top_k: PositiveInt = 6
     min_retrieval_score: float = 0.025
+    keyword_only: bool = False
     enable_ocr: bool = False
     enable_reranker: bool = False
     enable_claim_check: bool = False

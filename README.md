@@ -142,7 +142,7 @@ For an account with Docker Spaces access, use a Docker Space with CPU Basic hard
 
 ### Zoho Catalyst Development function
 
-The Python 3.11 Advanced I/O adapter is in `deploy/catalyst/`. It uses the same Linux dependencies and CPU model as Docker. Initialize or link a Catalyst Development project in an ignored staging directory. Configure its `catalyst.json` with functions source `stratus` and target `policypilot_api`. Create a private Stratus Development bucket and a local staging directory at `.data/catalyst/functions/policypilot_api` before running the following from the repository root.
+The Python 3.11 Advanced I/O adapter is in `deploy/catalyst/`. The development settings use BM25 keyword search to keep indexing within the function's resource limits. Set `KEYWORD_ONLY=false` to enable the same CPU embedding model as Docker for new sessions. Initialize or link a Catalyst Development project in an ignored staging directory. Configure its `catalyst.json` with functions source `stratus` and target `policypilot_api`. Create a private Stratus Development bucket and a local staging directory at `.data/catalyst/functions/policypilot_api` before running the following from the repository root.
 
 ```sh
 docker build -t policypilot:local .

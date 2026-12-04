@@ -7,6 +7,8 @@ from pathlib import Path
 from threading import Lock
 from uuid import uuid4
 
+import numpy as np
+
 from app.api.errors import APIError
 from app.config import Settings
 from app.ingest.chunker import Chunk, chunk_document
@@ -162,13 +164,21 @@ class Documents:
             else:
                 pages = parse_document(name, data, self.settings.max_pages)
             chunks = chunk_document(name, pages, doc_id=doc_id)
-            vectors = self.embedder.passages([chunk.index_text for chunk in chunks])
+            if self.settings.keyword_only:
+                vectors = np.empty((len(chunks), 0), dtype=np.float32)
+            else:
+                vectors = self.embedder.passages([chunk.index_text for chunk in chunks])
             with self.sessions.lock:
                 meta = self.sessions.get(sid)
                 doc = meta["documents"].get(doc_id) if meta else None
                 if doc:
                     doc["status"] = "indexed"
-                    self._commit(sid, meta, self.index(sid).extend(chunks, vectors))
+                    snapshot = self.index(sid)
+                    if snapshot.chunks and not (snapshot.vectors.shape[1] and vectors.shape[1]):
+                        # A live keyword-only index stays searchable across a mode change.
+                        snapshot = Index(snapshot.chunks, snapshot.vectors[:, :0])
+                        vectors = vectors[:, :0]
+                    self._commit(sid, meta, snapshot.extend(chunks, vectors))
         except Exception as exc:  # noqa: BLE001 - queued jobs must reach a terminal status
             if not isinstance(exc, ParseError):
                 logger.warning("Indexing failed (%s)", type(exc).__name__)

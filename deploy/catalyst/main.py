@@ -18,6 +18,7 @@ from zipfile import ZipFile
 BUNDLE = Path(__file__).resolve().parent
 DATA = Path(os.environ.get("DATA_DIR", "/tmp/policypilot"))
 EXTERNAL_PACKAGES = {"fitz", "onnxruntime", "pymupdf"}
+KEYWORD_ONLY = os.environ.get("KEYWORD_ONLY", "").lower() == "true"
 
 
 class ArtifactError(RuntimeError):
@@ -31,9 +32,12 @@ def _runtime() -> Path:
     digest = os.environ.get("POLICYPILOT_RUNTIME_SHA256")
     if not digest:
         raise ArtifactError("The pinned runtime artifact is missing from function configuration.")
-    target = DATA / f"runtime-{digest[:16]}"
+    full = DATA / f"runtime-{digest[:16]}"
+    target = full.with_name(full.name + "-keyword") if KEYWORD_ONLY else full
     with (DATA / "runtime.lock").open("a") as lock:
         flock(lock, LOCK_EX)
+        if full.is_dir():
+            return full
         if not target.is_dir():
             with TemporaryDirectory(dir=DATA) as scratch:
                 archive = _download_runtime()
@@ -44,7 +48,11 @@ def _runtime() -> Path:
                     members = []
                     for item in package.namelist():
                         parts = item.split("/")
-                        if parts[0] == "model" or parts[1] in EXTERNAL_PACKAGES:
+                        if KEYWORD_ONLY:
+                            keep = parts[0] == "vendor" and parts[1] in {"fitz", "pymupdf"}
+                        else:
+                            keep = parts[0] == "model" or parts[1] in EXTERNAL_PACKAGES
+                        if keep:
                             members.append(item)
                     package.extractall(pending, members)
                 pending.rename(target)

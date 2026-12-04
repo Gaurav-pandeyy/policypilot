@@ -75,7 +75,7 @@ def test_refusal_no_source_notice_and_rewrite(tmp_path):
 
 def test_example_document_works_without_provider_key(tmp_path):
     settings = Settings(data_dir=tmp_path, samples_dir=tmp_path / "empty",
-                        enable_passage_answers=True, enable_example_document=True)
+                        enable_passage_answers=True, enable_example_document=True, keyword_only=True)
     with TestClient(create_app(settings, embedder=FakeEmbedder())) as client:
         client.post("/api/session")
         sample = client.post("/api/documents/samples")
@@ -86,3 +86,5 @@ def test_example_document_works_without_provider_key(tmp_path):
         assert "90 days" in done["answer"]
         citation, = done["citations"]
         assert client.get(f"/api/chunks/{citation['chunk_id']}").json()["text"] == done["answer"]
+        trace = client.get(f"/api/trace/{done['question_id']}").json()
+        assert trace["bm25_hits"] and not trace["vector_hits"]

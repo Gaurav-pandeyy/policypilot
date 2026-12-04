@@ -9,6 +9,7 @@
       "LLM_MODEL": "openrouter/free",
       "ENABLE_PASSAGE_ANSWERS": "true",
       "ENABLE_EXAMPLE_DOCUMENT": "true",
+      "KEYWORD_ONLY": "true",
       "RAYON_NUM_THREADS": "1",
       "TOKENIZERS_PARALLELISM": "false",
       "OPENBLAS_NUM_THREADS": "1",

@@ -14,7 +14,7 @@ from app.api.documents import SessionID
 from app.llm.answer import count_prompt, stream_answer
 from app.llm.base import LLMError
 from app.llm.prompts import rewrite_messages
-from app.retrieval.pipeline import retrieve
+from app.retrieval.pipeline import Mode, retrieve
 
 router = APIRouter(prefix="/api")
 logger = logging.getLogger("policypilot")
@@ -46,6 +46,9 @@ def chat(
     settings = state.settings
     use_passages = settings.enable_passage_answers and not (key or settings.llm_api_key.get_secret_value())
     client = None if use_passages else state.llm_factory(key)
+    mode: Mode = "hybrid_rerank" if settings.enable_reranker else "hybrid"
+    if settings.keyword_only or (snapshot.chunks and not snapshot.vectors.shape[1]):
+        mode = "bm25"
     conversations = state.conversations
     rewrite_tokens = 0
 
@@ -65,7 +68,7 @@ def chat(
         try:
             retrieval = retrieve(
                 snapshot, state.documents.embedder, body.question, top_k=settings.top_k,
-                mode="hybrid_rerank" if settings.enable_reranker else "hybrid",
+                mode=mode,
                 reranker=state.reranker, history=history, rewrite=rewrite if client else None,
             )
             trace = retrieval.trace
