@@ -1,5 +1,7 @@
 const byId = (id) => document.getElementById(id);
-const state = { ready: false, session: null, documents: [], working: false, chat: null, poll: 0 };
+const state = {
+  ready: false, session: null, documents: [], working: false, chat: null, poll: 0, upload: null,
+};
 const conversation = byId("conversation");
 const empty = byId("empty");
 const question = byId("question");
@@ -25,6 +27,10 @@ async function api(path, options) {
   const response = await fetch("/api" + path, {
     cache: "no-store", signal: AbortSignal.timeout(40000), ...options,
   });
+  return checkResponse(path, response);
+}
+
+async function checkResponse(path, response) {
   if (!response.ok) {
     const data = await response.json().catch(() => ({}));
     const error = new Error(data.error?.message || "The playground is unavailable. Try again.");
@@ -38,6 +44,61 @@ async function api(path, options) {
     throw error;
   }
   return response;
+}
+
+function uploadRequest(path, body, headers) {
+  return new Promise((resolve, reject) => {
+    const request = new XMLHttpRequest();
+    request.open("POST", "/api" + path);
+    request.timeout = 40000;
+    for (const [name, value] of Object.entries(headers)) request.setRequestHeader(name, value);
+    setUploadProgress(0, "Uploading");
+    request.upload.addEventListener("progress", (event) => {
+      if (event.lengthComputable && event.total > 0) {
+        setUploadProgress(Math.round(100 * event.loaded / event.total), "Uploading");
+      }
+    });
+    request.upload.addEventListener("load", () => {
+      setUploadProgress(null, "Indexing");
+      notice("Indexing documents…");
+    });
+    request.addEventListener("load", () => {
+      const type = request.getResponseHeader("Content-Type");
+      const response = new Response(request.responseText || null, {
+        status: request.status, headers: type ? { "Content-Type": type } : {},
+      });
+      resolve(checkResponse(path, response));
+    });
+    request.addEventListener("error", () => reject(new Error("The upload connection was lost. Try again.")));
+    request.addEventListener("timeout", () => reject(new Error("The server took too long to process the upload. Check your documents before retrying.")));
+    request.send(body);
+  });
+}
+
+function addDocumentProgress(row, name, label, percent = null) {
+  const meter = element("progress", "", "file-progress");
+  meter.max = 100;
+  if (percent !== null) meter.value = percent;
+  meter.setAttribute("aria-label", label + " " + name);
+  const status = element("span", label, "status-chip");
+  row.append(meter, status);
+  return { meter, status, name };
+}
+
+function setUploadProgress(percent, label) {
+  const pending = state.upload;
+  if (!pending || (pending.percent === percent && pending.label === label)) return;
+  const phaseChanged = pending.label !== label;
+  pending.percent = percent;
+  pending.label = label;
+  for (const { meter, status, name } of pending.progress) {
+    if (percent === null) meter.removeAttribute("value");
+    else meter.value = percent;
+    if (phaseChanged) {
+      meter.setAttribute("aria-label", label + " " + name);
+      status.textContent = label;
+    }
+  }
 }
 
 function controls() {
@@ -96,13 +157,28 @@ function renderDocuments(documents) {
       await refreshDocuments();
       byId("pick").focus();
     }));
-    const status = { queued: "Queued", parsing: "Parsing", indexed: "Indexed", failed: "Failed" };
-    row.append(name, remove, element("span", status[doc.status], "status-chip " + doc.status));
+    row.append(name, remove);
+    if (doc.status === "queued" || doc.status === "parsing") {
+      addDocumentProgress(row, doc.doc_name, doc.status === "queued" ? "Queued for indexing" : "Indexing");
+    } else {
+      row.append(element("span", doc.status === "indexed" ? "Indexed" : "Failed", "status-chip " + doc.status));
+    }
     if (doc.reason) row.append(element("p", doc.reason));
     list.append(row);
     if (focused === doc.doc_id) remove.focus({ preventScroll: true });
   }
-  byId("file-count").textContent = documents.length + " / " + (state.session?.limits.max_files ?? 5);
+  const pending = state.upload;
+  if (pending) {
+    pending.progress = pending.names.map((name) => {
+      const row = element("li");
+      row.append(element("strong", name));
+      const progress = addDocumentProgress(row, name, pending.label, pending.percent);
+      list.append(row);
+      return progress;
+    });
+  }
+  byId("file-count").textContent = (documents.length + (pending?.names.length ?? 0)) + " / "
+    + (state.session?.limits.max_files ?? 5);
   controls();
 }
 
@@ -117,7 +193,7 @@ function clearSession() {
   clock();
 }
 
-async function refreshDocuments() {
+async function refreshDocuments(pollDelay = 1500) {
   clearTimeout(state.poll);
   const current = state.session;
   if (!current) return;
@@ -127,7 +203,7 @@ async function refreshDocuments() {
     if (state.session !== current) return;
     renderDocuments(documents);
     if (documents.some((doc) => doc.status === "queued" || doc.status === "parsing")) {
-      state.poll = setTimeout(refreshDocuments, 5000);
+      state.poll = setTimeout(() => refreshDocuments(Math.min(pollDelay * 2, 5000)), pollDelay);
     }
   } catch (error) {
     if (state.session !== current) return;
@@ -212,11 +288,14 @@ async function sendUpload(path, body, retry = true) {
     if (!turnstileToken) throw new Error("Complete the upload security check first.");
     headers["X-Turnstile-Token"] = turnstileToken;
   }
-  notice("Uploading and indexing documents…");
+  notice(body ? "Uploading documents…" : "Loading example documents…");
   try {
-    const response = await api(path, { method: "POST", body, headers });
+    const response = body ? await uploadRequest(path, body, headers)
+      : await api(path, { method: "POST", headers });
     const { documents, suggested_question: suggested } = await response.json();
-    renderDocuments([...state.documents, ...documents]);
+    state.upload = null;
+    const newDocuments = documents.filter((doc) => !state.documents.some((item) => item.doc_id === doc.doc_id));
+    renderDocuments([...state.documents, ...newDocuments]);
     notice();
     await refreshDocuments();
     if (suggested && state.session && !question.value) question.value = suggested;
@@ -255,7 +334,16 @@ function upload(files) {
       }
       body.append("files", file);
     }
-    await sendUpload("/documents", body);
+    state.upload = { names: files.map((file) => file.name), percent: 0, label: "Uploading", progress: [] };
+    renderDocuments(state.documents);
+    try {
+      await sendUpload("/documents", body);
+    } finally {
+      if (state.upload) {
+        state.upload = null;
+        renderDocuments(state.documents);
+      }
+    }
   });
 }
 

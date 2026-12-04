@@ -58,6 +58,7 @@ main { padding-block: 40px 36px; }
 .documents li { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 5px 8px; padding: 11px 0; border-bottom: 1px solid var(--line); }
 .documents strong, .documents p { overflow-wrap: anywhere; margin: 0; }
 .documents p { font-size: .875rem; color: var(--muted); grid-column: 1 / -1; }
+.file-progress { display: block; grid-column: 1 / -1; width: 100%; height: 7px; margin-block: 1px 3px; accent-color: var(--accent); }
 .status-chip { justify-self: start; align-self: center; font-size: .82rem; font-weight: 650; color: #385a80; background: #edf3fa; border-radius: 6px; padding: 3px 7px; }
 .status-chip.indexed { color: #285d3e; background: #e6f4e9; }
 .status-chip.failed { color: #842b27; background: #fceeed; }
