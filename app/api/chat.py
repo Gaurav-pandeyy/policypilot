@@ -85,7 +85,7 @@ def chat(
                         return
                     payload["question_id"] = question_id
                 yield _sse(name, payload)
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 - the stream needs a terminal error event
             if not isinstance(exc, LLMError):
                 logger.warning("Answer failed (%s)", type(exc).__name__)
             if trace is not None:

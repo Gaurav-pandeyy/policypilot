@@ -84,8 +84,8 @@ def retrieve(
             if len(scores) == len(candidates) and all(map(isfinite, scores)):
                 reranked = sorted(zip((i for i, _ in candidates), scores), key=lambda hit: -hit[1])
                 ranked = reranked + fused[len(candidates):]
-        except Exception:
-            pass
+        except Exception:  # noqa: BLE001 - the optional model may fail to load or infer
+            reranked = []
     final = ranked[:top_k]
 
     def rows(hits: list[tuple[int, float]]) -> list[dict]:

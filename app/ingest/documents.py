@@ -169,7 +169,7 @@ class Documents:
                 if doc:
                     doc["status"] = "indexed"
                     self._commit(sid, meta, self.index(sid).extend(chunks, vectors))
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 - queued jobs must reach a terminal status
             if not isinstance(exc, ParseError):
                 logger.warning("Indexing failed (%s)", type(exc).__name__)
             reason = str(exc) if isinstance(exc, ParseError) else "Indexing failed. Try again."

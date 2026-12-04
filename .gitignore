@@ -2,12 +2,16 @@
 .venv/
 .deps/
 .data/
+.vercel/
+.env.*
+!.env.example
 .codex-attachments/
 __pycache__/
 .pytest_cache/
 .ruff_cache/
 *.pyc
 samples/*
+samples/*.pdf
 !samples/README.md
 !samples/SOURCES.md
 evals/results/*

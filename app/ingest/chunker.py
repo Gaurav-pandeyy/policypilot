@@ -1,6 +1,7 @@
 """Page-bounded chunks with hierarchical headings and table preservation."""
 
 import re
+from collections.abc import Iterable
 from dataclasses import dataclass
 from uuid import uuid4
 
@@ -83,25 +84,25 @@ def chunk_document(
         raise ValueError("Chunk size must be positive and greater than overlap.")
     chunks: list[Chunk] = []
     headings: dict[int, str] = {}
+
+    def append(page_number: int, texts: Iterable[str]) -> None:
+        path = " > ".join(headings[level] for level in sorted(headings))
+        chunks.extend(
+            Chunk(uuid4().hex, doc_name, page_number, path, text, doc_id) for text in texts
+        )
+
     for page in pages:
         pending: list[str] = []
-
-        def append(texts) -> None:
-            path = " > ".join(headings[level] for level in sorted(headings))
-            chunks.extend(
-                Chunk(uuid4().hex, doc_name, page.number, path, text, doc_id) for text in texts
-            )
-
         for block in page.blocks:
             if block.level or block.table:
-                append(_windows("\n".join(pending), size, overlap))
+                append(page.number, _windows("\n".join(pending), size, overlap))
                 pending.clear()
             if block.level:
                 headings = {level: text for level, text in headings.items() if level < block.level}
                 headings[block.level] = block.text
             if block.table:
-                append(_table_windows(block.text, size, overlap))
+                append(page.number, _table_windows(block.text, size, overlap))
             else:
                 pending.append(block.text)
-        append(_windows("\n".join(pending), size, overlap))
+        append(page.number, _windows("\n".join(pending), size, overlap))
     return chunks

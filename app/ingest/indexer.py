@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import os
 from dataclasses import asdict, dataclass
 from functools import cached_property
 from pathlib import Path
@@ -42,7 +43,10 @@ class FastEmbedder:
 
         with self._lock:
             if self._model is None:
-                self._model = TextEmbedding(model_name=EMBEDDING_MODEL, threads=2)
+                self._model = TextEmbedding(
+                    model_name=EMBEDDING_MODEL, threads=2,
+                    local_files_only=os.getenv("FASTEMBED_LOCAL_FILES_ONLY", "").lower() == "true",
+                )
             return self._model
 
     def passages(self, texts: list[str]) -> Matrix:

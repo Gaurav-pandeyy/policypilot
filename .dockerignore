@@ -1,0 +1,10 @@
+*
+!pyproject.toml
+!app/
+!app/**
+!evals/
+!evals/*.py
+!samples/
+!samples/README.md
+!samples/SOURCES.md
+**/__pycache__

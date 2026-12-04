@@ -3,10 +3,10 @@
 import asyncio
 import json
 import shutil
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from threading import RLock
-from collections.abc import Callable
 from uuid import UUID, uuid4
 
 from app.config import Settings

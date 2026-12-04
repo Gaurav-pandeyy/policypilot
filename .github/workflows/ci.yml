@@ -1,0 +1,23 @@
+name: Checks
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  offline-checks:
+    runs-on: ubuntu-latest
+    env:
+      HF_HUB_OFFLINE: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - run: pip install '.[dev]'
+      - run: ruff check .
+      - run: node --check app/static/app.js
+      - run: pytest
+      - run: python -m evals.run --testset tests/fixtures/testset.jsonl --docs tests/fixtures --out evals/results/fixture.json --fake
+      - run: python -m evals.gate --results evals/results/fixture.json --min-recall 0.8 --min-faithfulness 0.85

@@ -1,0 +1,21 @@
+services:
+  policypilot:
+    build:
+      context: .
+      args:
+        INSTALL_OCR: ${ENABLE_OCR:-false}
+    ports:
+      - "7860:7860"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DATA_DIR: /app/data
+      SAMPLES_DIR: /app/samples
+      PORT: "7860"
+    volumes:
+      - sessions:/app/data
+      - ./samples:/app/samples:ro
+
+volumes:
+  sessions:

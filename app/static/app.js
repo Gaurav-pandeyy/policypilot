@@ -248,7 +248,11 @@ function inline(parent, text, citations) {
       chip.setAttribute("aria-label", "Source " + source.n + ", " + source.doc_name + ", page " + source.page);
       chip.addEventListener("click", () => openSource(source));
       parent.append(chip);
-    } else if (match[2]) parent.append(element("strong", match[2]));
+    } else if (match[2]) {
+      const strong = element("strong");
+      inline(strong, match[2], citations);
+      parent.append(strong);
+    }
     else if (match[3]) parent.append(element("code", match[3]));
     else parent.append(match[0]);
     offset = match.index + match[0].length;
@@ -293,6 +297,7 @@ function markdown(parent, text, citations = new Map()) {
 
 async function openSource(source) {
   const passage = byId("passage");
+  sheet.dataset.chunkId = source.chunk_id;
   byId("source-document").textContent = source.doc_name;
   byId("source-location").textContent = ["Page " + source.page, source.section_path].filter(Boolean).join(" · ");
   passage.textContent = "Loading passage…";
@@ -300,10 +305,11 @@ async function openSource(source) {
   try {
     const response = await api("/chunks/" + encodeURIComponent(source.chunk_id));
     const chunk = await response.json();
+    if (sheet.dataset.chunkId !== source.chunk_id) return;
     passage.replaceChildren();
     markdown(passage, chunk.text);
   } catch (error) {
-    passage.textContent = error.message;
+    if (sheet.dataset.chunkId === source.chunk_id) passage.textContent = error.message;
   }
 }
 
@@ -446,4 +452,8 @@ question.addEventListener("keydown", (event) => {
   }
 });
 setInterval(clock, 1000);
-connect();
+if (document.querySelector('meta[name="policypilot-frontend-preview"]')) {
+  notice("Frontend preview. Connect a PolicyPilot backend to upload documents and ask questions.");
+} else {
+  connect();
+}

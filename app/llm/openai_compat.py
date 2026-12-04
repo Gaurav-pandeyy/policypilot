@@ -4,7 +4,7 @@ from collections.abc import Iterator
 from time import sleep
 from typing import Literal, overload
 
-from openai import APIStatusError, OpenAI
+from openai import APIError, APIStatusError, OpenAI
 
 from app.config import Settings
 from app.llm.base import LLMError, Message
@@ -44,7 +44,7 @@ class OpenAICompatClient:
                 if not retriable or emitted or attempt == 3:
                     raise LLMError() from None
                 sleep(0.5 * 2**attempt)
-            except Exception:
+            except (APIError, ValueError):
                 raise LLMError() from None
 
     @overload
