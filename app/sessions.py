@@ -6,6 +6,7 @@ import shutil
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from threading import RLock
+from collections.abc import Callable
 from uuid import UUID, uuid4
 
 from app.config import Settings
@@ -21,6 +22,7 @@ class SessionStore:
         self.root = settings.data_dir / "sessions"
         self.ttl = timedelta(hours=settings.session_ttl_hours)
         self.lock = RLock()
+        self.on_delete: list[Callable[[str], None]] = []
 
     def create(self) -> tuple[str, dict]:
         """Create an empty session with a fixed expiration."""
@@ -52,6 +54,9 @@ class SessionStore:
             return None
         with self.lock:
             try:
+                if str(UUID(sid)) != sid:
+                    return None
+                self.finish_transaction(self.path(sid))
                 meta = json.loads((self.path(sid) / "meta.json").read_text(encoding="utf-8"))
                 if self.expires(meta) > datetime.now(UTC):
                     return meta
@@ -62,9 +67,22 @@ class SessionStore:
     def delete(self, sid: str) -> None:
         """Remove a session directory and its data."""
         with self.lock:
+            sid = str(UUID(sid))
             path = self.path(sid)
             if path.is_dir():
                 shutil.rmtree(path)
+            for callback in self.on_delete:
+                callback(sid)
+
+    def finish_transaction(self, path: Path) -> None:
+        """Finish publishing an index transaction interrupted during replacement."""
+        ready = path / ".index-ready"
+        if ready.is_dir():
+            for name in ("chunks.jsonl", "embeddings.npy", "meta.json"):
+                file = ready / name
+                if file.exists():
+                    file.replace(path / name)
+            ready.rmdir()
 
     def cleanup(self) -> None:
         """Delete expired or incomplete UUID-named session directories."""
