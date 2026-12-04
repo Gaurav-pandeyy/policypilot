@@ -5,13 +5,11 @@ import re
 from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
+from typing import TYPE_CHECKING
 from zipfile import BadZipFile, ZipFile
 
-import pymupdf
-from docx import Document
-from docx.oxml.ns import qn
-from docx.table import Table
-from docx.text.paragraph import Paragraph
+if TYPE_CHECKING:
+    import pymupdf
 
 ALLOWED = {".pdf", ".docx", ".txt", ".md"}
 SCANNED = "Looks like a scanned PDF; OCR is disabled in the playground."
@@ -89,8 +87,9 @@ def _numbered_level(text: str) -> int:
     return min(6, match[1].count(".") + 1) if match and len(text) <= 110 else 0
 
 
-def _pdf_ocr(page: pymupdf.Page) -> str:
+def _pdf_ocr(page: "pymupdf.Page") -> str:
     try:
+        import pymupdf
         import pytesseract
         from PIL import Image
 
@@ -102,6 +101,8 @@ def _pdf_ocr(page: pymupdf.Page) -> str:
 
 
 def _pdf(data: bytes, max_pages: int, ocr: bool) -> list[Page]:
+    import pymupdf
+
     with pymupdf.open(stream=data, filetype="pdf") as doc:
         if doc.needs_pass or doc.is_encrypted:
             raise ParseError("Encrypted PDFs are not supported. Upload an unlocked copy.")
@@ -147,6 +148,11 @@ def _pdf(data: bytes, max_pages: int, ocr: bool) -> list[Page]:
 
 
 def _docx(data: bytes, max_pages: int) -> list[Page]:
+    from docx import Document
+    from docx.oxml.ns import qn
+    from docx.table import Table
+    from docx.text.paragraph import Paragraph
+
     document = Document(io.BytesIO(data))
     blocks: list[Block] = []
     pages: list[Page] = []

@@ -22,11 +22,19 @@ function notice(message = "", error = false) {
 }
 
 async function api(path, options) {
-  const response = await fetch("/api" + path, { cache: "no-store", ...options });
+  const response = await fetch("/api" + path, {
+    cache: "no-store", signal: AbortSignal.timeout(40000), ...options,
+  });
   if (!response.ok) {
     const data = await response.json().catch(() => ({}));
     const error = new Error(data.error?.message || "The playground is unavailable. Try again.");
     error.code = data.error?.code;
+    throw error;
+  }
+  if (path !== "/chat" && response.status !== 204
+    && !response.headers.get("Content-Type")?.includes("application/json")) {
+    const error = new Error("The server did not finish the request. Try again.");
+    error.code = "incomplete_response";
     throw error;
   }
   return response;
@@ -170,8 +178,6 @@ async function ensureSession() {
 
 async function connect() {
   try {
-    const health = await api("/health", { signal: AbortSignal.timeout(10000) });
-    if ((await health.json()).status !== "ok") throw new Error("Waiting for backend");
     await ensureSession();
     state.ready = true;
     notice();
@@ -198,18 +204,35 @@ async function operate(operation) {
   }
 }
 
-async function sendUpload(path, body) {
+async function sendUpload(path, body, retry = true) {
   const headers = {};
-  if (state.session.turnstile_site_key) {
+  const hadDocuments = Boolean(state.documents.length);
+  const usesChallenge = Boolean(state.session.turnstile_site_key);
+  if (usesChallenge) {
     if (!turnstileToken) throw new Error("Complete the upload security check first.");
     headers["X-Turnstile-Token"] = turnstileToken;
   }
+  notice("Uploading and indexing documents…");
   try {
     const response = await api(path, { method: "POST", body, headers });
-    const { documents } = await response.json();
+    const { documents, suggested_question: suggested } = await response.json();
     renderDocuments([...state.documents, ...documents]);
-    clearTimeout(state.poll);
-    state.poll = setTimeout(refreshDocuments, 5000);
+    notice();
+    await refreshDocuments();
+    if (suggested && state.session && !question.value) question.value = suggested;
+  } catch (error) {
+    if (error.code === "incomplete_response") {
+      // Check the session before repeating a POST whose result may have been lost.
+      await refreshDocuments();
+      if (state.session) throw error;
+      error.code = "session_missing";
+    }
+    if (error.code !== "session_missing" || !retry || usesChallenge || hadDocuments) {
+      throw error;
+    }
+    clearSession();
+    await ensureSession();
+    await sendUpload(path, body, false);
   } finally {
     if (turnstileWidget !== undefined) {
       turnstileToken = undefined;
@@ -397,12 +420,18 @@ byId("chat-form").addEventListener("submit", async (event) => {
         answer.replaceChildren();
         answer.classList.remove("streaming");
         answer.classList.toggle("refused", payload.refused);
-        markdown(answer, payload.answer, citations);
+        if (payload.passage_only) {
+          answer.append(element("p", "Matching source passage"));
+          markdown(answer, payload.answer);
+          inline(answer, "[1]", citations);
+        } else {
+          markdown(answer, payload.answer, citations);
+        }
         for (const sentence of payload.unsupported) {
           answer.append(element("mark", "Support could not be verified · " + sentence, "unsupported"));
         }
         answer.append(tracePanel(payload.question_id));
-        notice(payload.refused ? "The documents did not cover that question." : "Answer complete.");
+        notice(payload.refused ? "No matching passage was found." : "");
       }
       scroll();
     });

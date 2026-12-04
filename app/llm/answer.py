@@ -54,7 +54,7 @@ def _citation(number: int, chunks: list[Chunk]) -> dict:
 
 
 def stream_answer(
-    client: LLMClient, question: str, retrieval: Retrieval, *, min_score: float,
+    client: LLMClient | None, question: str, retrieval: Retrieval, *, min_score: float,
     claim_check: bool = False,
 ) -> Iterator[tuple[str, dict]]:
     """Yield sanitized token events and one result with verified source coordinates."""
@@ -66,6 +66,10 @@ def stream_answer(
     start = perf_counter()
     if not chunks or retrieval.best_score < min_score:
         answer = REFUSAL
+        yield "token", {"text": answer}
+    elif client is None:
+        answer = chunks[0].text
+        cited[1] = None
         yield "token", {"text": answer}
     else:
         messages = answer_messages(question, chunks)
@@ -88,7 +92,7 @@ def stream_answer(
             answer = (answer + "\n\n" + NO_CITATION).lstrip()
             yield "token", {"text": "\n\n" + NO_CITATION}
     trace["latency_ms"]["generate"] = round((perf_counter() - start) * 1000, 3)
-    if claim_check and cited:
+    if claim_check and cited and client is not None:
         start = perf_counter()
         messages = claim_messages(answer, chunks)
         trace["claim_prompt_tokens"] = count_prompt(messages)
@@ -101,5 +105,7 @@ def stream_answer(
         except (LLMError, ValueError):
             pass
         trace["latency_ms"]["claim_check"] = round((perf_counter() - start) * 1000, 3)
-    yield "done", {"answer": answer, "refused": answer == REFUSAL, "unsupported": unsupported,
+    yield "done", {"answer": answer, "refused": answer == REFUSAL and not cited,
+                   "unsupported": unsupported,
+                   "passage_only": client is None and bool(cited),
                    "citations": [_citation(number, chunks) for number in cited]}

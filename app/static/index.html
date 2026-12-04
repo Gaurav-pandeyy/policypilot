@@ -40,7 +40,7 @@
             <input id="files" type="file" multiple accept=".pdf,.docx,.txt,.md" hidden>
             <span class="formats" id="formats">PDF, DOCX, TXT, MD · 10 MB each</span>
           </div>
-          <button class="sample-button" id="samples" type="button" disabled>Use sample docs</button>
+          <button class="sample-button" id="samples" type="button" disabled>Load example documents</button>
           <div id="challenge" hidden></div>
           <ul class="documents" id="documents" aria-label="Uploaded documents"></ul>
         </div>
@@ -68,7 +68,7 @@
             <button class="send" id="send" disabled>Ask</button>
           </div>
           <details class="byo">
-            <summary>Use your own API key</summary>
+            <summary>Use an API key for generated answers</summary>
             <label for="key">Key for the configured provider</label>
             <input id="key" type="password" autocomplete="off" spellcheck="false" maxlength="2048">
           </details>

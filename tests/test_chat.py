@@ -71,3 +71,18 @@ def test_refusal_no_source_notice_and_rewrite(tmp_path):
         assert c.get(f"/api/trace/{second['question_id']}").json()["rewritten_query"] == (
             "audit logs retention"
         )
+
+
+def test_example_document_works_without_provider_key(tmp_path):
+    settings = Settings(data_dir=tmp_path, samples_dir=tmp_path / "empty",
+                        enable_passage_answers=True, enable_example_document=True)
+    with TestClient(create_app(settings, embedder=FakeEmbedder())) as client:
+        client.post("/api/session")
+        sample = client.post("/api/documents/samples")
+        assert sample.status_code == 202
+        question = sample.json()["suggested_question"]
+        _, done = events(client.post("/api/chat", json={"question": question}))[-1]
+        assert done["passage_only"] and not done["refused"]
+        assert "90 days" in done["answer"]
+        citation, = done["citations"]
+        assert client.get(f"/api/chunks/{citation['chunk_id']}").json()["text"] == done["answer"]

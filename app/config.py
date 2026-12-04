@@ -25,6 +25,8 @@ class Settings(BaseSettings):
     enable_ocr: bool = False
     enable_reranker: bool = False
     enable_claim_check: bool = False
+    enable_passage_answers: bool = False
+    enable_example_document: bool = False
     llm_base_url: str = ""
     llm_api_key: SecretStr = SecretStr("")
     llm_model: str = ""

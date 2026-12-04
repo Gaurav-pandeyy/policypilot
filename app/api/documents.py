@@ -51,11 +51,19 @@ def samples(request: Request, tasks: BackgroundTasks, sid: SessionID) -> dict:
         if path.is_file() and path.suffix.lower() in ALLOWED and not path.is_symlink()
         and path.name not in {"README.md", "SOURCES.md"}
     )
-    if not sources:
+    if not sources and not service.settings.enable_example_document:
         raise APIError(404, "samples_missing", "Sample documents are not available yet.")
     remaining = service.settings.max_files - len(service.list(sid))
     if remaining <= 0:
         raise APIError(400, "file_limit", "Remove a document before loading samples.")
+    if not sources:
+        example = service.prepare(
+            "Example audit log policy.txt",
+            b"Fictional example policy. Audit logs are retained for 90 days after creation. "
+            b"Only designated security staff may access them. Review access every quarter.",
+        )
+        return {**_queue(service, sid, [example], tasks),
+                "suggested_question": "How long are audit logs retained?"}
     uploads = []
     for path in sources[:remaining]:
         with path.open("rb") as source:

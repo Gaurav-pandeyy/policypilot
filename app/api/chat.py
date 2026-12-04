@@ -43,13 +43,16 @@ def chat(
         snapshot = state.documents.index(sid)
         history = state.conversations.history(sid)
         state.limits.chat(sid, bool(key))
-    client = state.llm_factory(key)
     settings = state.settings
+    use_passages = settings.enable_passage_answers and not (key or settings.llm_api_key.get_secret_value())
+    client = None if use_passages else state.llm_factory(key)
     conversations = state.conversations
     rewrite_tokens = 0
 
     def rewrite(question: str, recent: list[tuple[str, str]]) -> str:
         nonlocal rewrite_tokens
+        if client is None:
+            return question
         messages = rewrite_messages(question, recent)
         rewrite_tokens = count_prompt(messages)
         try:
@@ -63,7 +66,7 @@ def chat(
             retrieval = retrieve(
                 snapshot, state.documents.embedder, body.question, top_k=settings.top_k,
                 mode="hybrid_rerank" if settings.enable_reranker else "hybrid",
-                reranker=state.reranker, history=history, rewrite=rewrite,
+                reranker=state.reranker, history=history, rewrite=rewrite if client else None,
             )
             trace = retrieval.trace
             trace["rewrite_prompt_tokens"] = rewrite_tokens

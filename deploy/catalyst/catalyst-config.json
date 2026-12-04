@@ -7,6 +7,11 @@
     "env_variables": {
       "LLM_BASE_URL": "https://openrouter.ai/api/v1",
       "LLM_MODEL": "openrouter/free",
+      "ENABLE_PASSAGE_ANSWERS": "true",
+      "ENABLE_EXAMPLE_DOCUMENT": "true",
+      "RAYON_NUM_THREADS": "1",
+      "TOKENIZERS_PARALLELISM": "false",
+      "OPENBLAS_NUM_THREADS": "1",
       "FASTEMBED_LOCAL_FILES_ONLY": "true"
     }
   },

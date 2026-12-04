@@ -150,13 +150,13 @@ docker run --rm --user root -v "$PWD:/source:ro" -v "$PWD/.data/catalyst/functio
 python deploy/catalyst/pack.py .data/catalyst/functions/policypilot_api .data/catalyst/stratus/policypilot_api --archive .data/catalyst/runtime.zip --bucket YOUR_PRIVATE_DEV_BUCKET
 ```
 
-Upload `.data/catalyst/runtime.zip` to the private bucket, then run `catalyst deploy --only functions` from the linked staging directory. The function verifies the artifact's SHA-256 before extracting it to the worker's temporary disk. Stratus stores only the model and deployment dependencies. Use the HTTPS function URL, including its `/server/policypilot_api/` path, as the Vercel backend base URL. The development settings use OpenRouter's free model router and accept a visitor's OpenRouter key.
+Upload `.data/catalyst/runtime.zip` to the private bucket, then run `catalyst deploy --only functions` from the linked staging directory. The function verifies the artifact's SHA-256 before extracting it to the worker's temporary disk. Stratus stores only the model and deployment dependencies. Use the HTTPS function URL, including its `/server/policypilot_api/` path, as the Vercel backend base URL. The development settings show a fictional example when the sample catalog is empty and return a matching source passage with a citation when no LLM key is available. The optional key field enables generated answers through OpenRouter's free model router.
 
 Catalyst buffers the response, so the browser receives answers once the function finishes. Upload indexing finishes within the invocation. Sessions and rate counters are stored on the function worker's temporary disk. A worker replacement can end a session early, and expired sessions are cleaned on invocation. The Development function package leaves out the optional OCR dependencies. Catalyst Advanced I/O calls have a 30-second limit. [Catalyst Advanced I/O documentation](https://docs.catalyst.zoho.com/en/serverless/help/functions/advanced-io/).
 
 ### Vercel frontend
 
-The [deployed frontend preview](https://policypilot-playground.vercel.app/) is under Gaurav's projects. Its upload and chat controls require a hosted PolicyPilot API.
+The [live playground](https://policypilot-playground.vercel.app/) is deployed under Gaurav's projects and uses the Catalyst Development API.
 
 Publish the API container separately and pass its HTTPS origin to the staging script. Vercel forwards same-origin `/api/*` requests to that backend. The browser bundle contains no provider credentials.
 
